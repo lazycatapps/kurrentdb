@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>KurrentDB on Lazycat</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        background: linear-gradient(135deg, #0f2027, #2c5364);
+        color: #1f2937;
+        min-height: 100vh;
+      }
+
+      body {
+        padding: 24px;
+      }
+
+      .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        background: #ffffff;
+        border-radius: 16px;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+        overflow: hidden;
+      }
+
+      header.hero {
+        padding: 40px;
+        background: linear-gradient(120deg, #2563eb, #38bdf8);
+        color: #f8fafc;
+        position: relative;
+      }
+
+      .lang-switch {
+        position: absolute;
+        top: 24px;
+        right: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.7);
+        border-radius: 999px;
+        background: transparent;
+        color: #f8fafc;
+        padding: 6px 18px;
+        font-size: 14px;
+        cursor: pointer;
+        transition: background 0.3s ease;
+      }
+
+      .lang-switch:hover {
+        background: rgba(255, 255, 255, 0.2);
+      }
+
+      .hero h1 {
+        font-size: 2.6rem;
+        margin-bottom: 10px;
+      }
+
+      .hero p {
+        font-size: 1.05rem;
+        line-height: 1.7;
+      }
+
+      .hero-meta {
+        margin-top: 22px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        font-size: 0.95rem;
+      }
+
+      main {
+        padding: 40px;
+      }
+
+      .section {
+        margin-bottom: 40px;
+      }
+
+      .section h2 {
+        font-size: 1.8rem;
+        color: #0f172a;
+        margin-bottom: 18px;
+      }
+
+      .section h3 {
+        font-size: 1.2rem;
+        color: #1d4ed8;
+        margin-bottom: 10px;
+      }
+
+      .info-grid {
+        display: grid;
+        gap: 18px;
+      }
+
+      .info-card {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 20px;
+      }
+
+      .info-card + .info-card {
+        margin-top: 0;
+      }
+
+      @media (min-width: 720px) {
+        .info-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .code-wrapper {
+        position: relative;
+        margin-top: 16px;
+      }
+
+      pre {
+        background: #0f172a;
+        color: #e2e8f0;
+        padding: 16px;
+        border-radius: 10px;
+        font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono",
+          Menlo, monospace;
+        overflow-x: auto;
+      }
+
+      code {
+        font-family: inherit;
+        font-size: 0.95rem;
+      }
+
+      .copy-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        border: none;
+        border-radius: 6px;
+        background: #1d4ed8;
+        color: #fff;
+        font-size: 12px;
+        padding: 6px 12px;
+        cursor: pointer;
+        transition: background 0.2s ease;
+      }
+
+      .copy-btn:hover {
+        background: #0f459c;
+      }
+
+      .cards {
+        display: grid;
+        gap: 18px;
+      }
+
+      @media (min-width: 900px) {
+        .cards.two-columns {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      .alert {
+        border-radius: 10px;
+        padding: 16px 20px;
+        border-left: 4px solid;
+        margin-bottom: 16px;
+      }
+
+      .alert-info {
+        background: #e0f2fe;
+        border-color: #0284c7;
+        color: #0c4a6e;
+      }
+
+      .alert-warning {
+        background: #fff7ed;
+        border-color: #f97316;
+        color: #9a3412;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      th,
+      td {
+        padding: 12px 16px;
+        border-bottom: 1px solid #e2e8f0;
+        text-align: left;
+        font-size: 0.95rem;
+      }
+
+      th {
+        background: #f1f5f9;
+        font-weight: 600;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      ul,
+      ol {
+        padding-left: 20px;
+        margin: 10px 0;
+      }
+
+      details.helper-details {
+        background: #f8fafc;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        padding: 16px 20px;
+      }
+
+      details.helper-details summary {
+        font-weight: 600;
+        cursor: pointer;
+        outline: none;
+        list-style: none;
+      }
+
+      details.helper-details summary::marker,
+      details.helper-details summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .helper-body {
+        margin-top: 16px;
+      }
+
+      footer {
+        background: #0f172a;
+        color: #cbd5f5;
+        padding: 20px;
+        text-align: center;
+      }
+
+      footer a {
+        color: #93c5fd;
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        text-decoration: underline;
+      }
+
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="hero">
+        <button class="lang-switch" type="button" onclick="toggleLanguage()">
+          <span class="lang-zh">切换 EN</span>
+          <span class="lang-en hidden">Switch 中文</span>
+        </button>
+        <p style="text-transform: uppercase; letter-spacing: 0.15em; font-size: 0.85rem; margin-bottom: 6px;">
+          <span class="lang-zh">Lazycat 云组件</span>
+          <span class="lang-en hidden">Lazycat cloud component</span>
+        </p>
+        <h1>KurrentDB</h1>
+        <p>
+          <span class="lang-zh">
+            面向事件溯源的数据库，内置 AtomPub / gRPC 接口、订阅与投影能力，可通过
+            <a href="https://lazycat.cloud" target="_blank" rel="noreferrer">Lazycat 平台</a>
+            一键部署。
+          </span>
+          <span class="lang-en hidden">
+            Event-sourced database with AtomPub and gRPC endpoints, subscriptions, and projections. Deploy instantly from the
+            <a href="https://lazycat.cloud" target="_blank" rel="noreferrer">Lazycat platform</a>.
+          </span>
+        </p>
+        <div class="hero-meta">
+          <div>
+            <strong>
+              <span class="lang-zh">当前域名:</span>
+              <span class="lang-en hidden">Current host:</span>
+            </strong>
+            <code class="domain-ref">detecting...</code>
+          </div>
+          <div>
+            <strong>Credentials:</strong>
+            <code>admin / changeit</code>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section class="section">
+          <h2>
+            <span class="lang-zh">访问入口</span>
+            <span class="lang-en hidden">Entry Points</span>
+          </h2>
+          <div class="info-grid">
+            <div class="info-card">
+              <h3>HTTP / AtomPub API</h3>
+              <p>
+                <span class="lang-zh">通过 REST/Atom 接口直接读写流，浏览器或自动化脚本均可使用。</span>
+                <span class="lang-en hidden">Use REST/Atom endpoints for stream reads and writes via browsers or automation.</span>
+              </p>
+              <p>
+                <strong>Base URL:</strong>
+                <a id="httpApiLink" href="#" target="_blank" rel="noreferrer">http://domain:2113/</a>
+              </p>
+            </div>
+            <div class="info-card">
+              <h3>gRPC / TCP Clients</h3>
+              <p>
+                <span class="lang-zh">使用 SDK 或 EventStore 协议连接 1112/1113 端口处理实时订阅。</span>
+                <span class="lang-en hidden">Connect via SDK/EventStore protocol on ports 1112/1113 for realtime subscriptions.</span>
+              </p>
+              <p>
+                <strong>Endpoint:</strong>
+                <code id="grpcEndpoint">host:1113</code>
+              </p>
+            </div>
+            <div class="info-card">
+              <h3>
+                <span class="lang-zh">实例域名</span>
+                <span class="lang-en hidden">Instance host</span>
+              </h3>
+              <p>
+                <span class="lang-zh">本页即为管理入口，可直接复制当前域名用于 API 与工具配置。</span>
+                <span class="lang-en hidden">This page already acts as the management landing; reuse the detected host for any tooling.</span>
+              </p>
+              <p>
+                <strong>Host:</strong>
+                <code class="domain-ref">detecting...</code>
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>
+            <span class="lang-zh">快速验证</span>
+            <span class="lang-en hidden">Quick Verification</span>
+          </h2>
+          <div class="cards two-columns">
+            <div class="info-card">
+              <h3>
+                <span class="lang-zh">命令行追加事件</span>
+                <span class="lang-en hidden">Append via shell</span>
+              </h3>
+              <ol>
+                <li>
+                  <span class="lang-zh">确认 AtomPub 开启并已设置 <code>admin / changeit</code>。</span>
+                  <span class="lang-en hidden">Ensure AtomPub is enabled and default credentials are active.</span>
+                </li>
+                <li>
+                  <span class="lang-zh">执行以下 <code>curl</code> 命令，向 <code>demo-stream</code> 追加事件。</span>
+                  <span class="lang-en hidden">Run the following <code>curl</code> command to append to <code>demo-stream</code>.</span>
+                </li>
+                <li>
+                  <span class="lang-zh">在 Web 控制台或 <code>/streams/demo-stream</code> 中确认数据。</span>
+                  <span class="lang-en hidden">Verify the event through the console or <code>/streams/demo-stream</code>.</span>
+                </li>
+              </ol>
+              <div class="code-wrapper">
+                <button class="copy-btn" type="button" data-copy-target="curlZh">
+                  <span class="lang-zh">复制</span>
+                  <span class="lang-en hidden">Copy</span>
+                </button>
+                <pre><code id="curlZh">curl ...</code></pre>
+              </div>
+            </div>
+            <div class="info-card">
+              <h3>
+                <span class="lang-zh">快速读取事件</span>
+                <span class="lang-en hidden">Read events fast</span>
+              </h3>
+              <ol>
+                <li>
+                  <span class="lang-zh">使用默认凭据调用 <code>streams</code> 接口。</span>
+                  <span class="lang-en hidden">Call the <code>streams</code> endpoint with the default credentials.</span>
+                </li>
+                <li>
+                  <span class="lang-zh">示例命令会携带 <code>Accept: application/json</code> 并获取最新 20 条事件。</span>
+                  <span class="lang-en hidden">The sample uses <code>Accept: application/json</code> and fetches the latest 20 events.</span>
+                </li>
+                <li>
+                  <span class="lang-zh">可将 <code>demo-stream</code> 替换为业务流名称。</span>
+                  <span class="lang-en hidden">Replace <code>demo-stream</code> with your business stream.</span>
+                </li>
+              </ol>
+              <div class="code-wrapper">
+                <button class="copy-btn" type="button" data-copy-target="curlEn">
+                  <span class="lang-zh">复制</span>
+                  <span class="lang-en hidden">Copy</span>
+                </button>
+                <pre><code id="curlEn">curl ...</code></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>
+            <span class="lang-zh">HTTP API 调试助手</span>
+            <span class="lang-en hidden">HTTP API Testing Helper</span>
+          </h2>
+          <div class="alert alert-warning">
+            <span class="lang-zh">
+              当此页面通过 HTTPS 打开时，浏览器会禁止从 <code>https://</code> 页面向 <code>http://</code> API 发起请求，导致在线调试工具报 Mixed Content。请使用下方的离线助手。
+            </span>
+            <span class="lang-en hidden">
+              When this page loads over HTTPS, browsers block calls from <code>https://</code> to <code>http://</code> APIs, producing Mixed Content errors. Please use the offline helper below.
+            </span>
+          </div>
+          <p>
+            <span class="lang-zh">使用方法:</span>
+            <span class="lang-en hidden">How to use:</span>
+          </p>
+          <ol>
+            <li>
+              <span class="lang-zh">点击下方"下载调试助手"按钮，将自动下载包含当前服务地址的 HTML 文件</span>
+              <span class="lang-en hidden">Click "Download Helper" to download HTML with current service URL pre-configured</span>
+            </li>
+            <li>
+              <span class="lang-zh">用浏览器打开下载的 HTML 文件（可以使用 file:// 协议，无需 Web 服务器）</span>
+              <span class="lang-en hidden">Open the downloaded HTML file in browser (works with file:// protocol, no web server needed)</span>
+            </li>
+            <li>
+              <span class="lang-zh">服务地址已经预填好，可以直接开始调试 API</span>
+              <span class="lang-en hidden">Service URL is pre-filled, ready to debug API immediately</span>
+            </li>
+          </ol>
+          <div class="info-card" style="margin-top: 20px;">
+            <h3>
+              <span class="lang-zh">下载调试助手</span>
+              <span class="lang-en hidden">Download Helper</span>
+            </h3>
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <button id="downloadHelperBtn" style="font-weight: 600; cursor: pointer;">
+                <span class="lang-zh">💾 下载调试助手</span>
+                <span class="lang-en hidden">💾 Download Helper</span>
+              </button>
+            </div>
+            <p style="margin-top: 12px; font-size: 0.9rem; color: #64748b;">
+              <span class="lang-zh">服务地址: <code id="currentHostDisplay">detecting...</code></span>
+              <span class="lang-en hidden">Service URL: <code id="currentHostDisplayEn">detecting...</code></span>
+            </p>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>
+            <span class="lang-zh">持久化路径</span>
+            <span class="lang-en hidden">Persistence paths</span>
+          </h2>
+          <p>
+            <span class="lang-zh">Lazycat 已将容器内部目录映射到宿主机，方便备份与迁移:</span>
+            <span class="lang-en hidden">Lazycat maps these container directories to the host for easy backup:</span>
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>
+                  <span class="lang-zh">用途</span>
+                  <span class="lang-en hidden">Purpose</span>
+                </th>
+                <th>Container</th>
+                <th>Host</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <span class="lang-zh">数据块 / 索引</span>
+                  <span class="lang-en hidden">Data chunks / index</span>
+                </td>
+                <td><code>/var/lib/kurrentdb</code></td>
+                <td><code>/data/appvar/cloud.lazycat.app.liu.kurrentdb/kurrentdb-volume-data</code></td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="lang-zh">日志 / traces</span>
+                  <span class="lang-en hidden">Logs / traces</span>
+                </td>
+                <td><code>/var/log/kurrentdb</code></td>
+                <td><code>/data/appvar/cloud.lazycat.app.liu.kurrentdb/kurrentdb-volume-logs</code></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            <span class="lang-zh">可在 Lazycat 控制台的“文件”标签直接浏览上述目录，或挂载到备份系统。</span>
+            <span class="lang-en hidden">Navigate these paths via the Lazycat console “Files” tab or mount them to your backup system.</span>
+          </p>
+        </section>
+
+        <section class="section">
+          <h2>
+            <span class="lang-zh">常用 API 与排障</span>
+            <span class="lang-en hidden">Useful APIs & troubleshooting</span>
+          </h2>
+          <div class="info-grid">
+            <div class="info-card">
+              <h3>
+                <span class="lang-zh">运维命令</span>
+                <span class="lang-en hidden">Operational calls</span>
+              </h3>
+              <ul>
+                <li><code>GET /info</code> — <span class="lang-zh">节点摘要</span><span class="lang-en hidden">node summary</span></li>
+                <li><code>GET /stats</code> — <span class="lang-zh">性能指标</span><span class="lang-en hidden">performance counters</span></li>
+                <li><code>GET /streams/%24all</code> — <span class="lang-zh">巡检系统事件</span><span class="lang-en hidden">inspect system events</span></li>
+                <li><code>GET /projections/any?name=...</code> — <span class="lang-zh">管理投影</span><span class="lang-en hidden">manage projections</span></li>
+              </ul>
+            </div>
+            <div class="info-card">
+              <h3>
+                <span class="lang-zh">排障提示</span>
+                <span class="lang-en hidden">Troubleshooting</span>
+              </h3>
+              <ul>
+                <li>
+                  <span class="lang-zh">Mixed Content: 请改用 HTTP 打开 helper 或复制离线版。</span>
+                  <span class="lang-en hidden">Mixed Content: Open the helper via HTTP or the offline copy.</span>
+                </li>
+                <li>
+                  <span class="lang-zh">401/403: 确认 Basic Auth 与 <code>EnableAtomPubOverHTTP</code>。</span>
+                  <span class="lang-en hidden">401/403: Verify Basic Auth and <code>EnableAtomPubOverHTTP</code>.</span>
+                </li>
+                <li>
+                  <span class="lang-zh">500: 查看 <code>/var/log/kurrentdb</code> 宿主机映射以获取堆栈。</span>
+                  <span class="lang-en hidden">500: Check the mapped <code>/var/log/kurrentdb</code> for stack traces.</span>
+                </li>
+                <li>
+                  <span class="lang-zh">网络: 若自定义域穿透，请更新反向代理的 2113 端口。</span>
+                  <span class="lang-en hidden">Networking: expose port 2113 via your reverse proxy when using custom domains.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <p>
+          <span class="lang-zh">由 <a href="https://lazycat.cloud" target="_blank" rel="noreferrer">Lazycat 平台</a> 驱动 · 基于 KurrentDB / EventStore 协议</span>
+          <span class="lang-en hidden">Powered by the <a href="https://lazycat.cloud" target="_blank" rel="noreferrer">Lazycat Platform</a> · Backed by KurrentDB / EventStore protocol</span>
+        </p>
+      </footer>
+    </div>
+
+    <script>
+      let currentLanguage = "zh";
+
+      function toggleLanguage() {
+        currentLanguage = currentLanguage === "zh" ? "en" : "zh";
+        document.querySelectorAll(".lang-zh").forEach((el) => {
+          el.classList.toggle("hidden", currentLanguage !== "zh");
+        });
+        document.querySelectorAll(".lang-en").forEach((el) => {
+          el.classList.toggle("hidden", currentLanguage !== "en");
+        });
+      }
+
+      function setButtonTemporaryText(button, text) {
+        const previous = button.dataset.defaultHtml || button.innerHTML;
+        if (!button.dataset.defaultHtml) {
+          button.dataset.defaultHtml = previous;
+        }
+        button.textContent = text;
+        setTimeout(() => {
+          button.innerHTML = button.dataset.defaultHtml;
+        }, 2000);
+      }
+
+      function bindCopyButtons() {
+        document.querySelectorAll("[data-copy-target]").forEach((button) => {
+          if (button.dataset.copyBound) {
+            return;
+          }
+          button.dataset.copyBound = "true";
+          button.dataset.defaultHtml = button.innerHTML;
+          button.addEventListener("click", async () => {
+            const id = button.getAttribute("data-copy-target");
+            const target = document.getElementById(id);
+            if (!target) {
+              return;
+            }
+            const text = (target.dataset.copyText || target.textContent || "").trim();
+            try {
+              await navigator.clipboard.writeText(text);
+              const label = currentLanguage === "zh" ? "已复制" : "Copied";
+              setButtonTemporaryText(button, label);
+            } catch (err) {
+              console.error("copy failed", err);
+              alert(currentLanguage === "zh" ? "复制失败，请手动复制" : "Copy failed, please copy manually");
+            }
+          });
+        });
+      }
+
+      function updateDynamicParts() {
+        const host = window.location.hostname || "localhost";
+        const httpApiBase = `http://${host}:2113/`;
+        const grpcEndpoint = `${host}:1113`;
+        document.querySelectorAll(".domain-ref").forEach((el) => {
+          el.textContent = host;
+        });
+        const httpApiLink = document.getElementById("httpApiLink");
+        if (httpApiLink) {
+          httpApiLink.href = httpApiBase;
+          httpApiLink.textContent = httpApiBase;
+        }
+        const grpcTarget = document.getElementById("grpcEndpoint");
+        if (grpcTarget) {
+          grpcTarget.textContent = grpcEndpoint;
+        }
+        const curlAppend = `curl '${httpApiBase}streams/demo-stream' \\\n  -u admin:changeit \\\n  -H 'accept: application/json' \\\n  -H 'content-type: application/json' \\\n  -H 'es-eventtype: order-created' \\\n  -H 'es-eventid: b9354835-00d2-4dcd-9c6e-f0c8538f20b4' \\\n  -H 'kurrent-eventtype: order-created' \\\n  -H 'kurrent-eventid: b9354835-00d2-4dcd-9c6e-f0c8538f20b4' \\\n  --data-raw '{\"orderId\":\"demo-001\",\"timestamp\":\"2025-01-01T00:00:00Z\",\"items\":[{\"sku\":\"coffee-bean\",\"qty\":1}]}'`;
+        const curlRead = `curl -s -u admin:changeit \\\n  -H 'accept: application/json' \\\n  '${httpApiBase}streams/demo-stream/head/backward/20?embed=body'`;
+        const curlZh = document.getElementById("curlZh");
+        const curlEn = document.getElementById("curlEn");
+        if (curlZh) {
+          curlZh.textContent = curlAppend;
+          curlZh.dataset.copyText = curlAppend;
+        }
+        if (curlEn) {
+          curlEn.textContent = curlRead;
+          curlEn.dataset.copyText = curlRead;
+        }
+
+        // Update current host display
+        const currentHostDisplay = document.getElementById("currentHostDisplay");
+        const currentHostDisplayEn = document.getElementById("currentHostDisplayEn");
+        if (currentHostDisplay) {
+          currentHostDisplay.textContent = httpApiBase;
+        }
+        if (currentHostDisplayEn) {
+          currentHostDisplayEn.textContent = httpApiBase;
+        }
+      }
+
+      function downloadOfflineHelper() {
+        const host = window.location.hostname || "localhost";
+        const apiBase = `http://${host}:2113/`;
+
+        // Read test.html and inject forced API base configuration before download
+        fetch("test.html")
+          .then((response) => {
+            if (!response.ok) {
+              throw new Error("template fetch failed");
+            }
+            return response.text();
+          })
+          .then((html) => {
+            const injection =
+              `<script>window.__kurrentdbForcedApiBase = ${JSON.stringify(apiBase)};\n` +
+              `window.__kurrentdbForcedHost = ${JSON.stringify(host)};</` +
+              `script>`;
+            let modifiedHtml;
+            if (html.includes("<script>")) {
+              modifiedHtml = html.replace("<script>", `${injection}\n<script>`);
+            } else if (html.includes("</body>")) {
+              modifiedHtml = html.replace("</body>", `${injection}\n</body>`);
+            } else {
+              modifiedHtml = `${html}\n${injection}`;
+            }
+
+            const blob = new Blob([modifiedHtml], { type: "text/html" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `kurrentdb-helper-${host}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          })
+          .catch((err) => {
+            console.error("Failed to download helper:", err);
+            alert("下载失败，请直接访问 test.html 并使用浏览器另存为功能");
+          });
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        updateDynamicParts();
+        bindCopyButtons();
+
+        // Bind download button
+        const downloadBtn = document.getElementById("downloadHelperBtn");
+        if (downloadBtn) {
+          downloadBtn.addEventListener("click", downloadOfflineHelper);
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,146 @@
+# app 的唯一 id,上架到商店需要保证不要冲突,尽量使用开发者自己的域名作为后缀.
+package: cloud.lazycat.app.liu.kurrentdb
+# app 的版本
+version: 25.1.1
+
+name: KurrentDB
+keyword: kurrentdb, eventstore, event sourcing, event-driven, database, cqrs, stream processing
+description: KurrentDB 事件溯源数据库
+
+# 软件名称,会显示在启动器之类的地方
+locales:
+  zh:
+    name: KurrentDB
+    description: |
+      ## KurrentDB 事件溯源数据库
+
+      **官方网站：** https://www.kurrent.io/
+      **仓库地址：** https://github.com/lazycatapps/kurrentdb.git
+
+      KurrentDB 是一个为现代软件应用和事件驱动架构设计的事件溯源数据库。它是 EventStoreDB 的后续版本，由 Kurrent 公司开发维护。
+
+      ## 主要功能
+
+      - 🎯 事件原生设计，简化数据建模
+      - 🔒 保持数据完整性和一致性
+      - 🚀 集成流式处理引擎
+      - 📊 支持事件投影和订阅
+      - 💾 持久化事件存储
+      - 🌐 HTTP API 和 gRPC 接口
+      - 📈 内置监控和统计
+
+      ## 使用方法
+
+      1. 启动应用后，KurrentDB 将在端口 2113 上提供 HTTP 接口
+      2. 可以通过 Web UI 访问管理界面
+      3. 快速开始文档：<https://github.com/lazycatapps/kurrentdb/blob/main/QUICKSTART.md>
+      4. 使用客户端 SDK 连接数据库进行事件读写操作
+      5. 通过 TCP 端口 1112 和 1113 进行集群通信
+      6. 数据持久化存储在 /var/lib/kurrentdb 目录
+
+      ## 配置说明
+
+      - 集群大小：单节点模式
+      - 端口 2113：HTTP/Web UI 访问
+      - 端口 1112、1113：集群通信端口
+      - 已启用所有投影功能
+      - 已启用 AtomPub over HTTP
+      - 运行在非安全模式（开发环境）
+
+  en:
+    name: KurrentDB
+    description: |
+      ## KurrentDB Event Sourcing Database
+
+      **Official Website:** https://www.kurrent.io/
+      **Repository:** https://github.com/lazycatapps/kurrentdb.git
+
+      KurrentDB is a database engineered for modern software applications and event-driven architectures. It is the successor to EventStoreDB, developed and maintained by Kurrent.
+
+      ## Main Features
+
+      - 🎯 Event-native design for simplified data modeling
+      - 🔒 Maintain data integrity and consistency
+      - 🚀 Integrated stream processing engine
+      - 📊 Support for event projections and subscriptions
+      - 💾 Persistent event storage
+      - 🌐 HTTP API and gRPC interfaces
+      - 📈 Built-in monitoring and statistics
+
+      ## Usage
+
+      1. After starting the application, KurrentDB will provide HTTP interface on port 2113
+      2. Access the management interface through Web UI
+      3. Quickstart guide: <https://github.com/lazycatapps/kurrentdb/blob/main/QUICKSTART.md>
+      4. Use client SDKs to connect to the database for event read/write operations
+      5. Use TCP ports 1112 and 1113 for cluster communication
+      6. Data is persistently stored in /var/lib/kurrentdb directory
+
+      ## Configuration
+
+      - Cluster size: Single node mode
+      - Port 2113: HTTP/Web UI access
+      - Ports 1112, 1113: Cluster communication ports
+      - All projections enabled
+      - AtomPub over HTTP enabled
+      - Running in insecure mode (development environment)
+
+# 软件本身的 license
+license: https://github.com/kurrent-io/KurrentDB?tab=License-1-ov-file#readme
+
+# 软件的主页,会在商店等地方体现
+homepage: https://github.com/kurrent-io/KurrentDB
+
+# lpk 的作者,会在商店等地方体现
+author: liu
+
+# application 作为一个特殊的 container 运行，对应的 service 名称为固定的`app`， 其他 service 可以通过此名称与 app 进行通讯
+application:
+  #是否存在后台任务， 若存在则系统不会对此 app 进行主动休眠等操作
+  background_task: false
+
+  # 期望的 app 域名，如果系统中已经有对应域名则会提示用户选择其他域名。 最终 app 分配到的域名以/lzcapp/run/app.subdomain 为准
+  subdomain: kurrentdb
+
+  routes:
+    - /=file:///lzcapp/pkg/content
+
+  depends_on:
+    - kurrentdb
+
+  ingress:
+    - protocol: tcp
+      port: 1112
+      service: kurrentdb
+
+    - protocol: tcp
+      port: 1113
+      service: kurrentdb
+
+    - protocol: tcp
+      port: 2113
+      service: kurrentdb
+
+  # 是否启用多实例
+  multi_instance: false
+
+services:
+  kurrentdb:
+    # lzc-cli appstore copy-image ghcr.io/kurrent-io/kurrentdb:25.1.1
+    image: registry.lazycat.cloud/liu/kurrent-latest/kurrentdb:f827a6cb90f97a53
+    user: root
+    environment:
+      - KURRENTDB_CLUSTER_SIZE=1
+      - KURRENTDB_RUN_PROJECTIONS=All
+      - KURRENTDB_START_STANDARD_PROJECTIONS=true
+      - KURRENTDB_NODE_PORT=2113
+      - KURRENTDB_INSECURE=true
+      - KURRENTDB_ENABLE_ATOM_PUB_OVER_HTTP=true
+    binds:
+      - /lzcapp/var/kurrentdb-volume-data:/var/lib/kurrentdb
+      - /lzcapp/var/kurrentdb-volume-logs:/var/log/kurrentdb
+
+unsupported_platforms:
+  - ios
+  - android
+  - tvos

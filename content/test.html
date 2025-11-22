@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KurrentDB HTTP Helper</title>
+    <style>
+      :root {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        color: #0f172a;
+        background: #f5f7fb;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+      }
+      h1 {
+        margin-top: 0;
+      }
+      section {
+        background: #ffffff;
+        border-radius: 12px;
+        border: 1px solid #dfe3eb;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      input,
+      textarea,
+      select {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid #c5ccd8;
+        font-size: 14px;
+        box-sizing: border-box;
+      }
+      textarea {
+        min-height: 140px;
+        font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+      }
+      button {
+        background: #2563eb;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 10px 18px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: #334155;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .row {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+      }
+      .row > div {
+        flex: 1;
+        min-width: 220px;
+      }
+      .actions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+      pre {
+        background: #0f172a;
+        color: #e2e8f0;
+        padding: 16px;
+        border-radius: 10px;
+        overflow-x: auto;
+      }
+      .muted {
+        color: #64748b;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>KurrentDB Remote Console</h1>
+    <p class="muted">通过 HTTP/AtomPub API 直接追加和查询事件。页面已自动填入当前实例地址：<code id="hostHint">detecting...</code></p>
+    <section>
+      <h2>Connection</h2>
+      <div class="row">
+        <div>
+          <label for="baseUrl">Base URL</label>
+          <input id="baseUrl" type="url" placeholder="http://localhost:2113/" value="">
+        </div>
+        <div>
+          <label for="username">Username</label>
+          <input id="username" type="text" value="admin">
+        </div>
+        <div>
+          <label for="password">Password</label>
+          <input id="password" type="password" value="changeit">
+        </div>
+      </div>
+      <div class="actions">
+        <button id="pingBtn">Check Status</button>
+        <button id="rootBtn" class="secondary">Fetch Root Document</button>
+      </div>
+    </section>
+    <section>
+      <h2>Browse Stream</h2>
+      <div class="row">
+        <div>
+          <label for="readStream">Stream Name</label>
+          <input id="readStream" type="text" value="demo-stream">
+        </div>
+        <div>
+          <label for="maxCount">Max Events</label>
+          <input id="maxCount" type="number" min="1" max="1000" value="20">
+        </div>
+        <div>
+          <label for="direction">Direction</label>
+          <select id="direction">
+            <option value="backward" selected>Backward</option>
+            <option value="forward">Forward</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="readBtn">Load Stream Events</button>
+      </div>
+    </section>
+    <section>
+      <h2>Append Event</h2>
+      <div class="row">
+        <div>
+          <label for="writeStream">Stream Name</label>
+          <input id="writeStream" type="text" value="demo-stream">
+        </div>
+        <div>
+          <label for="eventType">Event Type</label>
+          <input id="eventType" type="text" value="order-created">
+        </div>
+        <div>
+          <label for="eventId">Event ID (optional)</label>
+          <input id="eventId" type="text" placeholder="auto-generated UUID">
+        </div>
+      </div>
+      <label for="eventPayload">JSON Payload</label>
+      <textarea id="eventPayload">{"orderId":"demo-001","timestamp":"2025-01-01T00:00:00Z","items":[{"sku":"coffee-bean","qty":1}]}</textarea>
+      <div class="actions">
+        <button id="appendBtn">Append Event</button>
+      </div>
+    </section>
+    <section>
+      <h2>Response</h2>
+      <pre id="output">Ready.</pre>
+    </section>
+    <script>
+      (function () {
+        const qs = function (id) { return document.getElementById(id); };
+        const output = qs("output");
+
+        // Auto-detect and fill base URL
+        // Priority: forced config > URL parameter > localStorage > current hostname
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlHost = urlParams.get('host');
+        const savedHost = localStorage.getItem('kurrentdb_host');
+        const currentHost = window.location.hostname;
+        const forcedBaseUrl = window.__kurrentdbForcedApiBase || '';
+        const forcedHost = window.__kurrentdbForcedHost || '';
+
+        let apiBase = '';
+        let detectedHost = '';
+
+        if (forcedBaseUrl) {
+          apiBase = forcedBaseUrl;
+          if (forcedHost) {
+            detectedHost = forcedHost;
+          } else {
+            try {
+              detectedHost = new URL(forcedBaseUrl, window.location.origin).hostname || 'localhost';
+            } catch (err) {
+              detectedHost = 'localhost';
+            }
+          }
+        } else if (urlHost) {
+          // If host is in URL parameter, use it and save to localStorage
+          detectedHost = urlHost;
+          apiBase = `http://${urlHost}:2113/`;
+          localStorage.setItem('kurrentdb_host', urlHost);
+        } else if (savedHost && currentHost === '') {
+          // If opening from file:// and we have saved host, use it
+          detectedHost = savedHost;
+          apiBase = `http://${savedHost}:2113/`;
+        } else if (currentHost && currentHost !== 'localhost') {
+          // If accessing from web and not localhost, save and use it
+          detectedHost = currentHost;
+          apiBase = `http://${currentHost}:2113/`;
+          localStorage.setItem('kurrentdb_host', currentHost);
+        } else {
+          // Fallback to saved host or localhost
+          detectedHost = savedHost || currentHost || 'localhost';
+          apiBase = `http://${detectedHost}:2113/`;
+        }
+
+        const baseInput = qs("baseUrl");
+        if (baseInput) {
+          baseInput.value = apiBase;
+        }
+        const hostHint = qs("hostHint");
+        if (hostHint) {
+          hostHint.textContent = apiBase;
+        }
+
+        async function request(path, options) {
+          const base = (qs("baseUrl").value || "").trim();
+          if (!base) {
+            throw new Error("Base URL cannot be empty");
+          }
+          const url = new URL(path, base).toString();
+          const username = qs("username").value;
+          const password = qs("password").value;
+          const headers = new Headers(options && options.headers ? options.headers : {});
+          headers.set("Accept", "application/json");
+          if (username || password) {
+            const token = btoa(username + ":" + password);
+            headers.set("Authorization", "Basic " + token);
+          }
+          const response = await fetch(url, Object.assign({
+            mode: "cors",
+            cache: "no-store"
+          }, options, { headers }));
+          const text = await response.text();
+          let parsed;
+          try {
+            parsed = JSON.parse(text);
+          } catch (err) {
+            parsed = text;
+          }
+          if (!response.ok) {
+            throw { status: response.status, statusText: response.statusText, body: parsed };
+          }
+          return { status: response.status, statusText: response.statusText, body: parsed };
+        }
+        function logResult(title, data) {
+          output.textContent = title + "\n" + JSON.stringify(data, null, 2);
+        }
+        function logError(title, error) {
+          output.textContent = JSON.stringify({ error: true, title, details: error }, null, 2);
+        }
+        qs("pingBtn").addEventListener("click", async function () {
+          try {
+            const res = await request("/");
+            logResult("Service reachable:", res);
+          } catch (err) {
+            logError("Ping failed", err);
+          }
+        });
+        qs("rootBtn").addEventListener("click", async function () {
+          try {
+            const res = await request("/", { headers: { "Accept": "application/vnd.eventstore.atom+json" } });
+            logResult("Root document:", res.body);
+          } catch (err) {
+            logError("Fetch root failed", err);
+          }
+        });
+        qs("readBtn").addEventListener("click", async function () {
+          const stream = (qs("readStream").value || "").trim();
+          if (!stream) {
+            alert("Stream name is required");
+            return;
+          }
+          const count = Math.min(1000, Math.max(1, parseInt(qs("maxCount").value, 10) || 20));
+          const direction = qs("direction").value;
+          let path;
+          if (direction === "forward") {
+            path = "/streams/" + encodeURIComponent(stream) + "/0/forward/" + count + "?embed=body";
+          } else {
+            path = "/streams/" + encodeURIComponent(stream) + "/head/backward/" + count + "?embed=body";
+          }
+          try {
+            const res = await request(path, { headers: { "Accept": "application/vnd.eventstore.atom+json" } });
+            logResult("Stream " + stream, res.body);
+          } catch (err) {
+            logError("Read stream failed", err);
+          }
+        });
+        qs("appendBtn").addEventListener("click", async function () {
+          const stream = (qs("writeStream").value || "").trim();
+          const eventType = (qs("eventType").value || "").trim();
+          const manualEventId = (qs("eventId").value || "").trim();
+          if (!stream || !eventType) {
+            alert("Stream name and event type are required");
+            return;
+          }
+          const autoId = (window.crypto && typeof window.crypto.randomUUID === "function") ? window.crypto.randomUUID() : Date.now().toString(16) + "-" + Math.random().toString(16).slice(2, 10);
+          const eventId = manualEventId || autoId;
+          const uuidPattern = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+          if (manualEventId && !uuidPattern.test(manualEventId)) {
+            alert("Event ID must be a valid UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).");
+            return;
+          }
+          let payload;
+          const raw = qs("eventPayload").value || "{}";
+          try {
+            payload = JSON.parse(raw);
+          } catch (err) {
+            alert("Payload must be valid JSON");
+            return;
+          }
+          try {
+            const res = await request("/streams/" + encodeURIComponent(stream), {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "ES-EventType": eventType,
+                "ES-EventId": eventId,
+                "Kurrent-EventType": eventType,
+                "Kurrent-EventId": eventId
+              },
+              body: JSON.stringify(payload)
+            });
+            logResult("Append successful", res);
+          } catch (err) {
+            logError("Append failed", err);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
